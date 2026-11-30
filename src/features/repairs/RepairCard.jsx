@@ -1,8 +1,11 @@
 import { REPAIR_STATUS_LABELS, REPAIR_STATUS_TONE } from '../../lib/constants'
 import StatusChip from '../../components/ui/StatusChip'
+import { formatDate } from '../../lib/dateUtils'
 import { formatCurrency, formatDaysAgo, getNextActionDueState } from './repairFormat'
 
-export default function RepairCard({ repair, selected, onSelect }) {
+// compact: dentro del bloque de un equipo con varios casos, donde el cliente y
+// el equipo ya estan en el encabezado.
+export default function RepairCard({ repair, selected, onSelect, compact = false }) {
   const dueState = getNextActionDueState(repair)
   // listRepairs trae solo el ultimo evento de la bitacora.
   const lastActivity = repair.repair_events?.[0]?.created_at ?? repair.created_at
@@ -25,11 +28,20 @@ export default function RepairCard({ repair, selected, onSelect }) {
     >
       <div className="flex items-start justify-between gap-sm">
         <div className="min-w-0">
-          <p className="font-label-md text-label-md text-on-surface">{repair.equipment?.clients?.name ?? 'Sin cliente'}</p>
-          <p className="font-body-sm text-body-sm text-on-surface-variant">{equipmentName || 'Equipo sin datos'}</p>
+          {compact ? (
+            <p className="font-label-sm text-label-sm text-on-surface-variant">Abierta el {formatDate(repair.created_at)}</p>
+          ) : (
+            <>
+              <p className="font-label-md text-label-md text-on-surface">{repair.equipment?.clients?.name ?? 'Sin cliente'}</p>
+              <p className="font-body-sm text-body-sm text-on-surface-variant">{equipmentName || 'Equipo sin datos'}</p>
+            </>
+          )}
         </div>
         <StatusChip label={REPAIR_STATUS_LABELS[repair.status]} tone={REPAIR_STATUS_TONE[repair.status]} variant="tag" />
       </div>
+
+      {/* El trabajo a realizar: lo que distingue un caso de otro del mismo equipo. */}
+      <p className="font-body-sm text-body-sm text-on-surface line-clamp-2">{repair.description}</p>
 
       {repair.next_action && (
         <div className="flex flex-wrap items-center gap-xs">

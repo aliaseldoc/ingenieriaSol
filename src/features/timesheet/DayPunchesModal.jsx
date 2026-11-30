@@ -116,14 +116,15 @@ function LunchToggle({ day, disabled, saving, errorMessage, onChange }) {
   )
 }
 
-// Dia de estudio o medico (ver 0036): el supervisor lo carga o lo quita en
-// cualquier dia habil de una semana abierta, tambien para los de fabrica.
-function LeaveSelect({ day, disabled, saving, errorMessage, onChange }) {
+// Dia pago (estudio, medico, cumpleaños o vacaciones; ver 0036 y 0041): el
+// supervisor lo carga o lo quita en cualquier dia habil de una semana abierta,
+// tambien para los de fabrica. leaveRow dice si lo cargo el empleado.
+function LeaveSelect({ day, leaveRow, disabled, saving, errorMessage, onChange }) {
   const selectId = `leave-${day.dateKey}`
   return (
     <div className="space-y-xs border border-outline-variant rounded-lg p-sm">
       <label htmlFor={selectId} className="block font-label-md text-label-md text-on-surface">
-        Día de estudio o médico
+        Día pago: estudio, médico, cumpleaños o vacaciones
       </label>
       <select
         id={selectId}
@@ -139,6 +140,9 @@ function LeaveSelect({ day, disabled, saving, errorMessage, onChange }) {
           </option>
         ))}
       </select>
+      {leaveRow && !leaveRow.marked_by_supervisor && !saving && (
+        <p className="font-body-sm text-body-sm text-secondary">Lo cargó el empleado.</p>
+      )}
       <p className="font-body-sm text-body-sm text-on-surface-variant">
         {saving ? 'Guardando…' : 'Paga la jornada de ese día (9 h, el viernes 8 h). Si además trabajó, se completa hasta la jornada.'}
       </p>
@@ -210,7 +214,7 @@ function PunchItem({ punch, settings, canEdit, onCorrect, onVoid }) {
 
 // Detalle de un empleado en un dia: fichajes, horas y correcciones. La
 // correccion se muestra dentro del mismo modal (no uno encima de otro).
-export default function DayPunchesModal({ row, day, settings, weekClosed, actorId, onClose, onChanged }) {
+export default function DayPunchesModal({ row, day, leaveRow = null, settings, weekClosed, actorId, onClose, onChanged }) {
   const [correction, setCorrection] = useState(null) // { mode, punch }
   const [saving, setSaving] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
@@ -341,7 +345,7 @@ export default function DayPunchesModal({ row, day, settings, weekClosed, actorI
 
           {/* Quien tiene horas fijas no ficha ni usa dias de estudio o medico. */}
           {day.dayType === DAY_TYPE.HABIL && !row.fixedWeeklyMinutes && (
-            <LeaveSelect day={day} disabled={!canEdit} saving={savingLeave} errorMessage={leaveError} onChange={handleLeaveChange} />
+            <LeaveSelect day={day} leaveRow={leaveRow} disabled={!canEdit} saving={savingLeave} errorMessage={leaveError} onChange={handleLeaveChange} />
           )}
 
           <section>

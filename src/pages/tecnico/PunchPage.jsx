@@ -19,6 +19,7 @@ import {
 import WeekPicker from '../../features/timesheet/WeekPicker'
 import TotalsSummary from '../../features/timesheet/TotalsSummary'
 import FixedHoursWeek from '../../features/timesheet/FixedHoursWeek'
+import MyVacations from '../../features/timesheet/MyVacations'
 import {
   LEAVE_KIND,
   LEAVE_KIND_LABELS,
@@ -158,21 +159,22 @@ function MyDay({ day }) {
   )
 }
 
-// Dia de estudio o medico de hoy (ver 0036): paga la jornada. El empleado solo
-// marca el de hoy y necesita conexion; lo que marco el supervisor no lo cambia.
+// Dia de estudio, medico o cumpleaños de hoy (ver 0036 y 0041): paga la
+// jornada. El empleado solo marca el de hoy y necesita conexion; lo que marco
+// el supervisor no lo cambia. Las vacaciones van aparte (MyVacations).
 function TodayLeave({ todayKey, leave, online, saving, errorMessage, onChange }) {
   const jornadaHours = (TIMESHEET_RULES.weekdayNormalMinutes[weekdayOfKey(todayKey)] ?? 0) / 60
   let text
   if (leave?.marked_by_supervisor) text = `El supervisor marcó hoy: ${LEAVE_KIND_LABELS[leave.kind]}. Se te paga la jornada (${jornadaHours} h).`
   else if (leave) text = `Marcaste hoy: ${LEAVE_KIND_LABELS[leave.kind]}. Se te paga la jornada (${jornadaHours} h).`
-  else text = `Si hoy no trabajás por un día de estudio o porque vas al médico, marcalo.`
+  else text = `Si hoy no trabajás por un día de estudio, porque vas al médico o por tu cumpleaños, marcalo.`
   const editable = !leave?.marked_by_supervisor
 
   return (
     <section aria-labelledby="today-leave-title" className="mb-sm p-sm rounded-lg border border-outline-variant bg-surface-container-lowest space-y-sm">
       <div>
         <h2 id="today-leave-title" className="font-label-md text-label-md text-on-surface">
-          Día de estudio o médico
+          Día de estudio, médico o cumpleaños
         </h2>
         <p className="font-body-sm text-body-sm text-on-surface-variant">{text}</p>
       </div>
@@ -189,6 +191,9 @@ function TodayLeave({ todayKey, leave, online, saving, errorMessage, onChange })
               </Button>
               <Button variant="secondary-outline" icon="medical_services" disabled={!online || saving} onClick={() => onChange(LEAVE_KIND.MEDICO)}>
                 Médico
+              </Button>
+              <Button variant="secondary-outline" icon="cake" disabled={!online || saving} onClick={() => onChange(LEAVE_KIND.CUMPLEANOS)}>
+                Cumpleaños
               </Button>
             </>
           )}
@@ -421,6 +426,8 @@ export default function PunchPage() {
           onChange={storeLeave}
         />
       )}
+
+      {employee && <MyVacations employeeId={employee.id} online={online} onChanged={reloadWeek} />}
 
       <p className="font-body-sm text-body-sm text-on-surface-variant mb-md">
         Los fichajes del reloj de fábrica aparecen cuando el supervisor importa el archivo.

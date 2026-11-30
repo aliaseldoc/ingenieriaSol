@@ -108,6 +108,8 @@ export const REPAIR_EVENT_TYPE = {
   ESTADO: 'estado',
   NOTA: 'nota',
   DATOS: 'datos',
+  // Un reporte que se sumo a un caso que esperaba presupuesto (ver 0040).
+  SUMADA: 'sumada',
 }
 
 export const SERVICE_TYPE = {
@@ -483,15 +485,20 @@ export const TIMESHEET_RULES = {
 export const DEFAULT_FACTORY_RADIUS_M = 500
 
 // Dia en que el empleado no trabaja y cobra la jornada (pedido del 04/11/2026,
-// ver timesheet_leave_days en la migracion 0036).
+// ver timesheet_leave_days en la migracion 0036; cumpleaños y vacaciones desde
+// el 29/11/2026, 0041).
 export const LEAVE_KIND = {
   ESTUDIO: 'estudio',
   MEDICO: 'medico',
+  CUMPLEANOS: 'cumpleanos',
+  VACACIONES: 'vacaciones',
 }
 
 export const LEAVE_KIND_LABELS = {
   [LEAVE_KIND.ESTUDIO]: 'Estudio',
   [LEAVE_KIND.MEDICO]: 'Médico',
+  [LEAVE_KIND.CUMPLEANOS]: 'Cumpleaños',
+  [LEAVE_KIND.VACACIONES]: 'Vacaciones',
 }
 
 export const PUNCH_SOURCE = {

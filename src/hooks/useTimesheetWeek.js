@@ -67,6 +67,8 @@ export function useTimesheetWeek(weekStartKey, { enabled = true } = {}) {
     week,
     isClosed: week?.status === TIMESHEET_WEEK_STATUS.CERRADA,
     holidays: state.data?.holidays ?? [],
+    // Filas de dias pagos, para saber quien marco cada uno.
+    leaveDays: state.data?.leaveDays ?? [],
     settings: state.data?.settings ?? null,
     hasData: Boolean(state.data),
     reload,

@@ -9,6 +9,7 @@ import StatusChip from '../../components/ui/StatusChip'
 import RepairCard from '../../features/repairs/RepairCard'
 import RepairDetailPanel from '../../features/repairs/RepairDetailPanel'
 import { getNextActionDueState } from '../../features/repairs/repairFormat'
+import { SPLIT_COLUMN_CLASS } from '../../lib/layoutClasses'
 
 const FILTERS = [
   { key: 'abiertas', label: 'Abiertas', statuses: OPEN_REPAIR_STATUSES },
@@ -33,6 +34,51 @@ function compareByUrgency(a, b) {
   const bDue = b.next_action && b.next_action_due ? b.next_action_due : '9999-12-31'
   if (aDue !== bDue) return aDue.localeCompare(bDue)
   return b.created_at.localeCompare(a.created_at)
+}
+
+// Los casos de un mismo equipo van juntos, en el lugar del mas urgente (la
+// lista llega ordenada por compareByUrgency).
+function groupByEquipment(repairs) {
+  const groups = []
+  const byEquipment = new Map()
+  for (const repair of repairs) {
+    let group = byEquipment.get(repair.equipment_id)
+    if (!group) {
+      group = { equipmentId: repair.equipment_id, equipment: repair.equipment, repairs: [] }
+      byEquipment.set(repair.equipment_id, group)
+      groups.push(group)
+    }
+    group.repairs.push(repair)
+  }
+  return groups
+}
+
+// Un equipo con varios casos: el cliente y el equipo una sola vez, en una
+// franja verde como los titulos de seccion, y los casos adentro sobre un fondo
+// verde claro, para que el grupo se distinga de los casos sueltos.
+function RepairGroup({ group, selectedId, onSelect }) {
+  const equipmentName = [group.equipment?.motor, group.equipment?.generador].filter(Boolean).join(' ')
+  return (
+    <section
+      className="rounded-lg overflow-hidden border-2 border-secondary bg-secondary-fixed"
+      aria-label={`Reparaciones de ${equipmentName || 'un equipo'}`}
+    >
+      <div className="list-title-bar flex items-start justify-between gap-sm px-md py-sm">
+        <div className="min-w-0">
+          <p className="font-label-md text-label-md">{group.equipment?.clients?.name ?? 'Sin cliente'}</p>
+          <p className="font-body-sm text-body-sm opacity-90">
+            {[equipmentName || 'Equipo sin datos', group.equipment?.internal_code].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <p className="shrink-0 font-label-sm text-label-sm uppercase">{group.repairs.length} reparaciones</p>
+      </div>
+      <div className="p-sm space-y-xs">
+        {group.repairs.map((repair) => (
+          <RepairCard key={repair.id} repair={repair} selected={repair.id === selectedId} onSelect={onSelect} compact />
+        ))}
+      </div>
+    </section>
+  )
 }
 
 // Vista compartida por supervisor y administrativo: los casos que abre
@@ -64,6 +110,9 @@ export default function RepairsPage() {
     // debajo de toda la lista y parece que no paso nada.
     if (window.matchMedia('(max-width: 1023px)').matches) {
       requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    } else if (detailRef.current) {
+      // En columnas, el detalle nuevo arranca desde arriba.
+      detailRef.current.scrollTop = 0
     }
   }
 
@@ -122,19 +171,24 @@ export default function RepairsPage() {
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-md">
-        <div className="lg:col-span-5 space-y-sm">
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-start gap-md">
+        {/* El padding deja ver el borde del caso elegido dentro del scroll. */}
+        <div className={`lg:col-span-5 space-y-sm lg:p-[0.3rem] ${SPLIT_COLUMN_CLASS}`}>
           {visibleRepairs.length === 0 ? (
             <div className="bg-surface-container-lowest border border-outline-variant rounded-lg">
               <EmptyState icon="build" title="Sin reparaciones" description={emptyMessage} />
             </div>
           ) : (
-            visibleRepairs.map((repair) => (
-              <RepairCard key={repair.id} repair={repair} selected={repair.id === selectedId} onSelect={handleSelect} />
-            ))
+            groupByEquipment(visibleRepairs).map((group) =>
+              group.repairs.length === 1 ? (
+                <RepairCard key={group.repairs[0].id} repair={group.repairs[0]} selected={group.repairs[0].id === selectedId} onSelect={handleSelect} />
+              ) : (
+                <RepairGroup key={group.equipmentId} group={group} selectedId={selectedId} onSelect={handleSelect} />
+              )
+            )
           )}
         </div>
-        <div ref={detailRef} className="lg:col-span-7 scroll-mt-md">
+        <div ref={detailRef} className={`lg:col-span-7 scroll-mt-md ${SPLIT_COLUMN_CLASS}`}>
           {selectedRepair ? (
             <RepairDetailPanel key={selectedRepair.id} repair={selectedRepair} onChanged={reload} />
           ) : (

@@ -12,6 +12,7 @@ import WeeklyReportSection from '../../features/timesheet/WeeklyReportSection'
 import ImportClockFile from '../../features/timesheet/ImportClockFile'
 import ClockDevicesSection from '../../features/timesheet/ClockDevicesSection'
 import OfficialHolidaysModal from '../../features/timesheet/OfficialHolidaysModal'
+import VacationsModal from '../../features/timesheet/VacationsModal'
 import FactoryLocationSettings from '../../features/timesheet/FactoryLocationSettings'
 import ReportRecipientsSettings from '../../features/timesheet/ReportRecipientsSettings'
 import { markHoliday, unmarkHoliday } from '../../api/holidays'
@@ -50,6 +51,7 @@ export default function TimesheetPage() {
   const [savingHolidayKey, setSavingHolidayKey] = useState(null)
   const [holidayError, setHolidayError] = useState('')
   const [officialHolidaysOpen, setOfficialHolidaysOpen] = useState(false)
+  const [vacationsOpen, setVacationsOpen] = useState(false)
   const holidayKeys = new Set(timesheet.holidays.map((holiday) => holiday.date))
 
   // Check de feriado del encabezado de la grilla: aplica a todo el personal
@@ -168,6 +170,9 @@ export default function TimesheetPage() {
               <Button variant="secondary-outline" icon="event" onClick={() => setOfficialHolidaysOpen(true)}>
                 Feriados oficiales
               </Button>
+              <Button variant="secondary-outline" icon="beach_access" onClick={() => setVacationsOpen(true)}>
+                Vacaciones
+              </Button>
               <label htmlFor="week-filter" className="font-label-sm text-label-sm text-on-surface-variant uppercase">
                 Mostrar
               </label>
@@ -206,9 +211,12 @@ export default function TimesheetPage() {
         onSaved={timesheet.reload}
       />
 
+      <VacationsModal open={vacationsOpen} employees={timesheet.rows} onClose={() => setVacationsOpen(false)} onSaved={timesheet.reload} />
+
       <DayPunchesModal
         row={selectedRow}
         day={selectedDay}
+        leaveRow={selectedCell ? timesheet.leaveDays.find((leave) => leave.employee_id === selectedCell.employeeId && leave.work_date === selectedCell.dateKey) ?? null : null}
         settings={timesheet.settings}
         weekClosed={timesheet.isClosed}
         actorId={profile.id}

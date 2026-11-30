@@ -91,5 +91,10 @@ export function describeRepairEvent(event) {
     return `Estado: ${REPAIR_STATUS_LABELS[event.from_status] ?? '—'} → ${REPAIR_STATUS_LABELS[event.to_status] ?? '—'}`
   }
   if (event.event_type === REPAIR_EVENT_TYPE.NOTA) return 'Anotación'
+  if (event.event_type === REPAIR_EVENT_TYPE.SUMADA) {
+    return event.visits?.scheduled_date
+      ? `Sumado desde la visita del ${formatDate(event.visits.scheduled_date)}`
+      : 'Sumado desde el detalle del equipo'
+  }
   return 'Datos actualizados'
 }

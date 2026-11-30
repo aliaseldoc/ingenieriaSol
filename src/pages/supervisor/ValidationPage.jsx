@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useVisitsPendingReview, useVisitParameters, usePreviousVisitParameters, useVisitEvents } from '../../hooks/useVisits'
 import { approveVisit } from '../../api/visits'
 import { requestVisitRepair } from '../../api/repairs'
+import RepairRequestModal from '../../features/repairs/RepairRequestModal'
 import { sendVisitResultsEmail } from '../../api/notifications'
 import { logVisitEvent, sendSupervisorNote } from '../../api/visitEvents'
 import { VISIT_STATUS, VISIT_EVENT_RESULTADOS_ENVIADOS } from '../../lib/constants'
@@ -11,10 +12,9 @@ import VisitReviewQueue from '../../features/visitReview/VisitReviewQueue'
 import VisitDetailPanel from '../../features/visitReview/VisitDetailPanel'
 import SupervisorNoteForm from '../../features/visitReview/SupervisorNoteForm'
 import Button from '../../components/ui/Button'
-import Modal from '../../components/ui/Modal'
-import TextAreaField from '../../components/ui/TextAreaField'
 import EmptyState from '../../components/ui/EmptyState'
 import Spinner from '../../components/ui/Spinner'
+import { SPLIT_COLUMN_CLASS } from '../../lib/layoutClasses'
 
 export default function ValidationPage() {
   const { profile } = useAuth()
@@ -25,12 +25,11 @@ export default function ValidationPage() {
   // guarda una copia local para poder seguir mostrando su panel (el boton de
   // enviar resultados y las notas al tecnico) sin navegar a otra pantalla.
   const [approvedVisit, setApprovedVisit] = useState(null)
-  // Caso que abrio "Reparacion Solicitada" sobre la visita que se esta viendo.
-  const [openedRepairId, setOpenedRepairId] = useState(null)
+  // Caso que abrio (o al que se sumo) "Reparacion Solicitada" sobre la visita
+  // que se esta viendo: { id, added }.
+  const [openedRepair, setOpenedRepair] = useState(null)
   const [repairModalOpen, setRepairModalOpen] = useState(false)
-  const [repairDescription, setRepairDescription] = useState('')
-  const [requestingRepair, setRequestingRepair] = useState(false)
-  const [repairError, setRepairError] = useState(null)
+  const detailRef = useRef(null)
   const [sendingEmail, setSendingEmail] = useState(false)
   const [emailMessage, setEmailMessage] = useState(null)
 
@@ -42,9 +41,11 @@ export default function ValidationPage() {
 
   function handleSelectVisit(id) {
     setApprovedVisit(null)
-    setOpenedRepairId(null)
+    setOpenedRepair(null)
     setEmailMessage(null)
     setSelectedId(id)
+    // En columnas (desde lg), la visita nueva se ve desde arriba.
+    if (detailRef.current) detailRef.current.scrollTop = 0
   }
 
   async function handleApprove() {
@@ -53,33 +54,14 @@ export default function ValidationPage() {
     reload()
   }
 
-  // El punto de partida del trabajo a realizar es la falla que describio el
-  // tecnico, si la reporto.
-  function openRepairModal() {
-    setRepairDescription(selectedVisit.fault_description ?? '')
-    setRepairError(null)
-    setRepairModalOpen(true)
-  }
-
-  function closeRepairModal() {
+  // Despues de "Reparacion Solicitada": la visita queda aprobada y el caso
+  // abierto (o el que ya esperaba presupuesto) queda a mano.
+  function handleRepairDone(result) {
+    setOpenedRepair(result)
+    setApprovedVisit({ ...selectedVisit, status: VISIT_STATUS.APROBADA })
     setRepairModalOpen(false)
-  }
-
-  async function handleRequestRepair() {
-    setRequestingRepair(true)
-    setRepairError(null)
-    try {
-      const repairId = await requestVisitRepair(selectedVisit.id, repairDescription)
-      setOpenedRepairId(repairId)
-      setApprovedVisit({ ...selectedVisit, status: VISIT_STATUS.APROBADA })
-      setRepairModalOpen(false)
-      reload()
-      reloadEvents()
-    } catch (error) {
-      setRepairError(error.message || 'No se pudo solicitar la reparación.')
-    } finally {
-      setRequestingRepair(false)
-    }
+    reload()
+    reloadEvents()
   }
 
   async function handleSendNote(text) {
@@ -112,11 +94,11 @@ export default function ValidationPage() {
         Para indicarle algo al técnico, dejale una nota debajo del historial.
       </p>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-md">
-        <div className="lg:col-span-4 flex flex-col gap-md">
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-start gap-md">
+        <div className={`lg:col-span-4 flex flex-col gap-md ${SPLIT_COLUMN_CLASS}`}>
           <VisitReviewQueue visits={visits ?? []} selectedId={selectedId} onSelect={handleSelectVisit} />
         </div>
-        <div className="lg:col-span-8">
+        <div ref={detailRef} className={`lg:col-span-8 ${SPLIT_COLUMN_CLASS}`}>
           {selectedVisit ? (
             <VisitDetailPanel
               visit={selectedVisit}
@@ -129,15 +111,17 @@ export default function ValidationPage() {
               historyFooter={<SupervisorNoteForm key={selectedVisit.id} onSend={handleSendNote} />}
               actions={
                 <>
-                  {openedRepairId && (
+                  {openedRepair && (
                     <div className="w-full flex flex-wrap items-center justify-between gap-sm">
                       <p role="status" className="font-body-sm text-body-sm text-tertiary-fixed-dim">
-                        La visita quedó aprobada y se abrió la reparación.
+                        {openedRepair.added
+                          ? 'La visita quedó aprobada y se sumó a la reparación abierta del equipo.'
+                          : 'La visita quedó aprobada y se abrió la reparación.'}
                       </p>
                       <Button
                         variant="secondary-outline"
                         icon="build"
-                        onClick={() => navigate(`/supervisor/reparaciones?reparacion=${openedRepairId}`)}
+                        onClick={() => navigate(`/supervisor/reparaciones?reparacion=${openedRepair.id}`)}
                       >
                         Ver Reparación
                       </Button>
@@ -154,7 +138,7 @@ export default function ValidationPage() {
                     </Button>
                   ) : (
                     <>
-                      <Button variant="secondary-outline" icon="build" onClick={openRepairModal}>
+                      <Button variant="secondary-outline" icon="build" onClick={() => setRepairModalOpen(true)}>
                         Reparación Solicitada
                       </Button>
                       <Button variant="primary" icon="check" onClick={handleApprove}>
@@ -173,36 +157,19 @@ export default function ValidationPage() {
         </div>
       </div>
 
-      <Modal
-        open={repairModalOpen}
-        title="Solicitar reparación"
-        onClose={requestingRepair ? () => {} : closeRepairModal}
-        actions={[
-          { label: 'Cancelar', variant: 'secondary-outline', onClick: closeRepairModal, disabled: requestingRepair },
-          {
-            label: requestingRepair ? 'Guardando…' : 'Confirmar',
-            variant: 'primary',
-            onClick: handleRequestRepair,
-            disabled: requestingRepair || !repairDescription.trim(),
-          },
-        ]}
-      >
-        <p className="font-body-md text-body-md text-on-surface-variant mb-md">
-          La visita queda aprobada y se abre un caso en Reparaciones para seguir el presupuesto con el cliente.
-        </p>
-        <TextAreaField
-          label="Trabajo a realizar"
-          value={repairDescription}
-          onChange={setRepairDescription}
-          rows={4}
-          placeholder="Describí la reparación que hace falta…"
+      {selectedVisit && (
+        <RepairRequestModal
+          open={repairModalOpen}
+          equipmentId={selectedVisit.equipment_id}
+          // El punto de partida del trabajo a realizar es la falla que
+          // describio el tecnico, si la reporto.
+          initialDescription={selectedVisit.fault_description ?? ''}
+          intro="La visita queda aprobada y el pedido va a Reparaciones, para seguir el presupuesto con el cliente."
+          onClose={() => setRepairModalOpen(false)}
+          onSubmit={(description, options) => requestVisitRepair(selectedVisit.id, description, options)}
+          onDone={handleRepairDone}
         />
-        {repairError && (
-          <p role="alert" className="font-body-sm text-body-sm text-error mt-sm">
-            {repairError}
-          </p>
-        )}
-      </Modal>
+      )}
     </div>
   )
 }

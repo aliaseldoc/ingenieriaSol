@@ -130,7 +130,7 @@ export function useMyTimesheet(profileId, weekStartKey) {
     [employeeId]
   )
 
-  // Dia de estudio o medico de hoy (kind: 'estudio' | 'medico', o null para
+  // Dia pago de hoy (kind: ver LEAVE_KIND, o null para
   // quitarlo). Necesita conexion: sin red tira el error y la pantalla lo avisa.
   const saveLeave = useCallback(
     async (workDate, kind) => {

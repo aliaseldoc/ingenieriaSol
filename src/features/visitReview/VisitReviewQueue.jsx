@@ -21,7 +21,9 @@ export default function VisitReviewQueue({ visits, selectedId, onSelect }) {
         <p className="font-display-lg text-display-lg leading-none">{visits.length}</p>
       </button>
       {expanded && (
-        <div className="overflow-y-auto max-h-[60rem]">
+        // Desde lg hace scroll la columna entera (ver SPLIT_COLUMN_CLASS en
+        // ValidationPage): sin tope propio, para no tener un scroll dentro de otro.
+        <div className="overflow-y-auto max-h-[60rem] lg:max-h-none">
           {visits.length === 0 ? (
             <EmptyState icon="fact_check" title="No hay visitas pendientes" />
           ) : (
