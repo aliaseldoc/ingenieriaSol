@@ -3,8 +3,9 @@ import { invokeEdgeFunction } from './edgeFunctions'
 
 // El usuario es la parte de adelante del email de la cuenta (usuario@dominio):
 // Supabase rechaza espacios, acentos y simbolos. El minimo de la contrasena es
-// el de Supabase Auth.
-export const MIN_PASSWORD_LENGTH = 6
+// el de Supabase Auth (8 desde la etapa 1 de la Portal 2.0, igual que su "Mi
+// cuenta"; las contraseñas que ya existen siguen andando).
+export const MIN_PASSWORD_LENGTH = 8
 const USERNAME_PATTERN = /^[a-z0-9._-]+$/
 
 // Lo que esta mal en el usuario, o null si sirve. Se revisa antes de llamar a
@@ -50,12 +51,18 @@ export async function renameStaffUsername(profileId, newUsername) {
   }
 }
 
-// La contrasena a la que vuelve "Restaurar": la fija la Edge Function
-// reset-staff-password, aca solo se muestra.
-export const RESET_PASSWORD = '123456'
+// La Edge Function reset-staff-password (desde la etapa 1 vive en el repo de la
+// Portal 2.0) genera una contrasena temporal al azar y la devuelve en
+// `password`: se muestra una sola vez. Si responde la version vieja, que no la
+// devuelve, la contrasena volvio a ser la de siempre.
+const LEGACY_RESET_PASSWORD = '123456'
 
+// Devuelve { password, temporary }: temporary es true si la genero la funcion
+// nueva (y entonces la Portal 2.0 pide cambiarla en el primer ingreso).
 export async function resetStaffPassword(profileId) {
-  return invokeEdgeFunction('reset-staff-password', { profileId })
+  const data = await invokeEdgeFunction('reset-staff-password', { profileId })
+  if (typeof data?.password === 'string') return { password: data.password, temporary: true }
+  return { password: LEGACY_RESET_PASSWORD, temporary: false }
 }
 
 // Lo que se pierde o cambia al eliminar a alguien (para la advertencia):
