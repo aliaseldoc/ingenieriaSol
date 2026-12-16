@@ -4,7 +4,7 @@ import Field from '../../components/ui/Field'
 import Button from '../../components/ui/Button'
 import { LEAVE_KIND } from '../../lib/constants'
 import { listLeaveDaysInRange, removeLeaveDays, removeLeaveRange, saveLeaveRange } from '../../api/leaveDays'
-import { groupVacationRanges, weekdayKeysBetween } from './vacations'
+import { calendarDaysBetween, formatVacationDays, groupVacationRanges, savedRangeCalendarDays, weekdayKeysBetween } from './vacations'
 import { addDaysToKey, formatDayKey, toDateKey } from './workTime'
 
 const SELECT_CLASS =
@@ -77,6 +77,7 @@ export default function VacationsModal({ open, employees, onClose, onSaved }) {
   }, [open, employeeId, todayKey, message])
 
   const dayCount = weekdayKeysBetween(fromKey, toKey).length
+  const rangeDaysText = formatVacationDays(calendarDaysBetween(fromKey, toKey), dayCount)
   const rangeError = fromKey && toKey && fromKey > toKey ? 'La fecha "Hasta" es anterior a "Desde".' : null
   const employee = employees.find((row) => row.employeeId === employeeId)
   const ready = Boolean(employeeId && fromKey && toKey && !rangeError && dayCount > 0)
@@ -94,11 +95,11 @@ export default function VacationsModal({ open, employees, onClose, onSaved }) {
         const newKeys = new Set(weekdayKeysBetween(fromKey, toKey))
         await removeLeaveDays({ employeeId, workDates: editing.dateKeys.filter((key) => !newKeys.has(key)), kind: LEAVE_KIND.VACACIONES })
         await saveLeaveRange({ employeeId, fromKey, toKey, kind: LEAVE_KIND.VACACIONES })
-        setMessage({ error: false, text: `Vacaciones de ${employee.fullName} modificadas: del ${formatDayKey(fromKey)} al ${formatDayKey(toKey)} (${dayCount} días hábiles).` })
+        setMessage({ error: false, text: `Vacaciones de ${employee.fullName} modificadas: del ${formatDayKey(fromKey)} al ${formatDayKey(toKey)} (${rangeDaysText}).` })
         cancelEditing()
       } else if (action === 'marcar') {
         await saveLeaveRange({ employeeId, fromKey, toKey, kind: LEAVE_KIND.VACACIONES })
-        setMessage({ error: false, text: `Vacaciones de ${employee.fullName}: del ${formatDayKey(fromKey)} al ${formatDayKey(toKey)} (${dayCount} días hábiles).` })
+        setMessage({ error: false, text: `Vacaciones de ${employee.fullName}: del ${formatDayKey(fromKey)} al ${formatDayKey(toKey)} (${rangeDaysText}).` })
       } else {
         await removeLeaveRange({ employeeId, fromKey, toKey, kind: LEAVE_KIND.VACACIONES })
         setMessage({ error: false, text: `Se quitaron las vacaciones de ${employee.fullName} del ${formatDayKey(fromKey)} al ${formatDayKey(toKey)}.` })
@@ -164,7 +165,7 @@ export default function VacationsModal({ open, employees, onClose, onSaved }) {
         {rangeError && <p className="font-body-sm text-body-sm text-error">{rangeError}</p>}
         {!rangeError && fromKey && toKey && (
           <p className="font-body-sm text-body-sm text-on-surface-variant">
-            {dayCount === 0 ? 'El rango no tiene días hábiles.' : `Son ${dayCount} ${dayCount === 1 ? 'día hábil' : 'días hábiles'}.`}
+            {dayCount === 0 ? 'El rango no tiene días hábiles.' : `Son ${rangeDaysText}.`}
           </p>
         )}
 
@@ -189,8 +190,7 @@ export default function VacationsModal({ open, employees, onClose, onSaved }) {
                     }`}
                   >
                     <span className="font-body-sm text-body-sm text-on-surface">
-                      Del {formatDayKey(range.fromKey)} al {formatDayKey(range.toKey)} · {range.dateKeys.length}{' '}
-                      {range.dateKeys.length === 1 ? 'día' : 'días'}
+                      Del {formatDayKey(range.fromKey)} al {formatDayKey(range.toKey)} · {formatVacationDays(savedRangeCalendarDays(range), range.dateKeys.length)}
                       <span className="text-on-surface-variant"> · {range.bySupervisor ? 'las cargó el supervisor' : 'las cargó el empleado'}</span>
                     </span>
                     <span className="flex gap-xs">
