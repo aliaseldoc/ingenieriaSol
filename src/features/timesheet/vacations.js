@@ -39,3 +39,27 @@ export function groupVacationRanges(rows) {
   }
   return ranges
 }
+
+// Los dias corridos (con sabados y domingos) entre dos fechas, ambas inclusive.
+// Es como se cuentan las vacaciones por ley: 3 semanas son 21 dias corridos.
+export function calendarDaysBetween(fromKey, toKey) {
+  if (!fromKey || !toKey || fromKey > toKey) return 0
+  const [fromYear, fromMonth, fromDay] = fromKey.split('-').map(Number)
+  const [toYear, toMonth, toDay] = toKey.split('-').map(Number)
+  const millis = Date.UTC(toYear, toMonth - 1, toDay) - Date.UTC(fromYear, fromMonth - 1, fromDay)
+  return Math.round(millis / 86400000) + 1
+}
+
+// Dias corridos de un rango guardado. Como el fin de semana no se guarda, un
+// rango que termina en viernes incluye el sabado y el domingo siguientes.
+export function savedRangeCalendarDays(range) {
+  const endKey = weekdayOfKey(range.toKey) === 5 ? addDaysToKey(range.toKey, 2) : range.toKey
+  return calendarDaysBetween(range.fromKey, endKey)
+}
+
+// "21 días corridos (15 hábiles)": las dos cuentas juntas para mostrar.
+export function formatVacationDays(calendarDays, workingDays) {
+  const calendarText = `${calendarDays} ${calendarDays === 1 ? 'día corrido' : 'días corridos'}`
+  const workingText = `${workingDays} ${workingDays === 1 ? 'hábil' : 'hábiles'}`
+  return `${calendarText} (${workingText})`
+}

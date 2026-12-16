@@ -3,7 +3,7 @@ import Button from '../../components/ui/Button'
 import Field from '../../components/ui/Field'
 import { LEAVE_KIND } from '../../lib/constants'
 import { listLeaveDaysInRange, removeLeaveDays, saveLeaveRange } from '../../api/leaveDays'
-import { groupVacationRanges, weekdayKeysBetween } from './vacations'
+import { calendarDaysBetween, formatVacationDays, groupVacationRanges, savedRangeCalendarDays, weekdayKeysBetween } from './vacations'
 import { addDaysToKey, formatDayKey, toDateKey } from './workTime'
 
 // "Mis vacaciones" del tecnico y el administrativo (pedido del 29/11/2026, ver
@@ -84,8 +84,7 @@ export default function MyVacations({ employeeId, online, onChanged }) {
           {ranges.map((range) => (
             <li key={range.fromKey} className="flex flex-wrap items-center justify-between gap-sm">
               <span className="font-body-sm text-body-sm text-on-surface">
-                Del {formatDayKey(range.fromKey)} al {formatDayKey(range.toKey)} · {range.dateKeys.length}{' '}
-                {range.dateKeys.length === 1 ? 'día' : 'días'}
+                Del {formatDayKey(range.fromKey)} al {formatDayKey(range.toKey)} · {formatVacationDays(savedRangeCalendarDays(range), range.dateKeys.length)}
                 {range.bySupervisor && <span className="text-on-surface-variant"> · las cargó el supervisor</span>}
               </span>
               {!range.bySupervisor && (
@@ -108,7 +107,7 @@ export default function MyVacations({ employeeId, online, onChanged }) {
           {rangeError && <p className="font-body-sm text-body-sm text-error">{rangeError}</p>}
           {!rangeError && fromKey && toKey && (
             <p className="font-body-sm text-body-sm text-on-surface-variant">
-              {dayCount === 0 ? 'El rango no tiene días hábiles.' : `Son ${dayCount} ${dayCount === 1 ? 'día hábil' : 'días hábiles'}.`}
+              {dayCount === 0 ? 'El rango no tiene días hábiles.' : `Son ${formatVacationDays(calendarDaysBetween(fromKey, toKey), dayCount)}.`}
             </p>
           )}
           <p className="font-label-md text-label-md text-warning">Confirmá tus vacaciones con el supervisor.</p>
