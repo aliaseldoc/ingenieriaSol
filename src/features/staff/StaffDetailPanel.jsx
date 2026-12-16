@@ -10,7 +10,7 @@ import { ROLE_LABELS } from '../../lib/constants'
 import { FICHAJE_HABILITADO } from '../../lib/featureFlags'
 import { formatDate } from '../../lib/dateUtils'
 import { updateProfile } from '../../api/profiles'
-import { RESET_PASSWORD, deleteStaffMember, getStaffDeletionPreview, renameStaffUsername, resetStaffPassword, usernameProblem } from '../../api/staff'
+import { deleteStaffMember, getStaffDeletionPreview, renameStaffUsername, resetStaffPassword, usernameProblem } from '../../api/staff'
 import { describeEmployeeError, getEmployeeByProfileId, isClockPinTaken, setClockPinForProfile } from '../../api/employees'
 import { normalizeClockPin } from '../timesheet/clockFileParser'
 
@@ -37,9 +37,9 @@ function toFormValues(staff, employee) {
 }
 
 // Campo "Contraseña" de la edicion: no se ve ni se escribe, solo se puede
-// volver a la inicial, y con confirmacion. Se aplica en el momento, aparte de
-// "Guardar Cambios". `state`: null, o { step: 'confirmar' | 'restaurando' |
-// 'lista', error }.
+// restaurar, con confirmacion. Se aplica en el momento, aparte de "Guardar
+// Cambios", y la contraseña nueva se muestra una sola vez. `state`: null, o
+// { step: 'confirmar' | 'restaurando' | 'lista', error, password, temporary }.
 function PasswordResetField({ fullName, state, onStart, onCancel, onConfirm }) {
   const step = state?.step ?? null
   return (
@@ -56,7 +56,7 @@ function PasswordResetField({ fullName, state, onStart, onCancel, onConfirm }) {
       {(step === 'confirmar' || step === 'restaurando') && (
         <div className="space-y-sm p-sm rounded-lg border border-outline-variant bg-surface-container-low">
           <p className="font-body-md text-body-md text-on-surface">
-            La contraseña de {fullName} va a volver a ser <strong>{RESET_PASSWORD}</strong>. La que usa ahora deja de servir.
+            Se va a generar una contraseña nueva para {fullName}. La que usa ahora deja de servir.
           </p>
           <div className="flex flex-wrap gap-sm">
             <Button variant="secondary-outline" onClick={onCancel} disabled={step === 'restaurando'}>
@@ -70,7 +70,8 @@ function PasswordResetField({ fullName, state, onStart, onCancel, onConfirm }) {
       )}
       {step === 'lista' && (
         <p role="status" className="font-body-sm text-body-sm text-secondary">
-          Listo: la contraseña volvió a ser {RESET_PASSWORD}.
+          Listo: la contraseña nueva de {fullName} es <strong>{state.password}</strong>.
+          {state.temporary && ' Se muestra una sola vez: pasásela ahora. La versión nueva del portal le va a pedir que la cambie al entrar.'}
         </p>
       )}
       {state?.error && (
@@ -201,8 +202,8 @@ export default function StaffDetailPanel({ staff, onClose, onUpdated, onDeleted 
     event.preventDefault()
     setPasswordReset({ step: 'restaurando', error: '' })
     try {
-      await resetStaffPassword(staff.id)
-      setPasswordReset({ step: 'lista', error: '' })
+      const { password, temporary } = await resetStaffPassword(staff.id)
+      setPasswordReset({ step: 'lista', error: '', password, temporary })
     } catch (error) {
       setPasswordReset({ step: 'confirmar', error: error?.message || 'No se pudo restaurar la contraseña.' })
     }

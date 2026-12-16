@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { updatePassword } from '../api/auth'
+import { MIN_PASSWORD_LENGTH } from '../api/staff'
 import { ROLE_LABELS } from '../lib/constants'
 import { formatDate } from '../lib/dateUtils'
 import FormSection from '../components/ui/FormSection'
@@ -32,8 +33,8 @@ export default function ProfilePage() {
     setErrorMessage('')
     setSuccessMessage('')
 
-    if (newPassword.length < 6) {
-      setErrorMessage('La contraseña debe tener al menos 6 caracteres.')
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      setErrorMessage(`La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`)
       return
     }
     if (newPassword !== confirmPassword) {
